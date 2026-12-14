@@ -25,6 +25,7 @@ def simple_pipeline():
         smiles_list=["C", "CC", "CCC", "CCCC", "CCCCC", "CCCCCC"],
         labels=[0, 1, 0, 1, 0, 1],
         task="classification",
+        explicit_hydrogens=True,
     )
 
 
@@ -78,7 +79,13 @@ class TestPipelineFromCheckpoint:
 
         assert hasattr(loaded, "evaluator")
         assert loaded.task == trained_pipeline.task
-        for key in ["dataset_name", "model_name", "param_size", "layers"]:
+        for key in [
+            "dataset_name",
+            "model_name",
+            "param_size",
+            "layers",
+            "atom_features",
+        ]:
             assert (
                 loaded._architecture_params[key]
                 == trained_pipeline._architecture_params[key]

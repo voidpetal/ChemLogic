@@ -508,8 +508,16 @@ class TestDatasetsBuildable(unittest.TestCase):
             labels=[1],
             param_size=1,
             dataset_name="test",
+            explicit_hydrogens=True,
         )
         assert "h" in dataset.atom_types
+        implicit = SmilesDataset(
+            smiles_list=["O"],
+            labels=[1],
+            param_size=1,
+            dataset_name="test_implicit",
+        )
+        assert "h" not in implicit.atom_types
         assert "o" in dataset.atom_types
         assert "b_1" in dataset.bond_types
         dataset.add_rules([R.predict <= R.get(dataset.node_embed)(V.X)])

@@ -32,6 +32,7 @@ def get_chem_rules(
     aromatic_bonds=None,
     carbon=None,
     hydrogen=None,
+    has_h="has_h",
     oxygen=None,
     nitrogen=None,
     sulfur=None,
@@ -67,6 +68,7 @@ def get_chem_rules(
         aromatic_bonds (list[str]): Aromatic bond predicate names.
         carbon (str): Carbon atom predicate name.
         hydrogen (str): Hydrogen atom predicate name.
+        has_h (str): Boolean has-H atom predicate name.
         oxygen (str): Oxygen atom predicate name.
         nitrogen (str): Nitrogen atom predicate name.
         sulfur (str): Sulfur atom predicate name.
@@ -164,6 +166,7 @@ def get_chem_rules(
             triple_bond=triple_bond,
             aromatic_bond=f"{layer_name}_aromatic_bond",
             hydrogen=hydrogen,
+            has_h=has_h,
             carbon=carbon,
             oxygen=oxygen,
         )
@@ -241,6 +244,7 @@ def get_chem_rules(
                 carbon=carbon,
                 oxygen=oxygen,
                 hydrogen=hydrogen,
+                has_h=has_h,
             )
             + template
         )
@@ -258,6 +262,7 @@ def get_chem_rules(
                 carbon=carbon,
                 oxygen=oxygen,
                 nitrogen=nitrogen,
+                has_h=has_h,
             )
             + template
         )
@@ -277,6 +282,7 @@ def get_chem_rules(
                 hydrogen=hydrogen,
                 nitrogen=nitrogen,
                 sulfur=sulfur,
+                has_h=has_h,
             )
             + template
         )

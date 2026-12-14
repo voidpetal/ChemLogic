@@ -7,8 +7,7 @@ class OxygenGroups(KnowledgeBase):
     required_keys = ["layer_name", "param_size", "carbon", "oxygen", "hydrogen"]
 
     def create_template(self):
-        # Defining an alcoholic group (R-O-H)
-        # TODO: this won't work for datasets with implicit hydrogens
+        # Defining an alcoholic group (R-O-H).
         self.add_rules(
             [
                 R.get(f"{self.layer_name}_alcoholic")(V.O)
@@ -33,15 +32,17 @@ class OxygenGroups(KnowledgeBase):
             ]
         )
 
-        # Defining an aldehyde (R-C(=O)-H)
-        # TODO: this won't work for datasets with implicit hydrogens
+        # Defining an aldehyde (R-C(=O)-H).
         self.add_rules(
             [
                 R.get(f"{self.layer_name}_aldehyde")(V.C)
                 <= (
-                    R.get(f"{self.layer_name}_carbonyl_group")(V.C, V.O, V.R, V.H),
+                    R.get(f"{self.layer_name}_carbonyl_group")(V.C, V.O),
                     R.get(self.carbon)(V.R),
-                    R.get(self.hydrogen)(V.H),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.R, V.B1),
+                    R.get(f"{self.layer_name}_bond_message")(V.B1),
+                    R.get(self.has_h)(V.C),
+                    R.special.alldiff(V.C, V.O, V.R),
                 )
             ]
         )
@@ -107,10 +108,15 @@ class OxygenGroups(KnowledgeBase):
         )
         self.add_rules(
             [
+                # Formate ester: R1 is H, so use has_h on the carbonyl C
+                # and the two-arity carbonyl instead of ester_core(R1=H).
                 R.get(f"{self.layer_name}_ester")(V.C)
                 <= (
-                    R.hidden.get(f"{self.layer_name}_ester_core")(V.C, V.O, V.R1, V.R2),
-                    R.get(self.hydrogen)(V.R1),
+                    R.get(f"{self.layer_name}_carbonyl_group")(V.C, V.O),
+                    R.hidden.get(f"{self.layer_name}_ether_link")(V.C, V.O2, V.R2),
+                    R.get(self.carbon)(V.R2),
+                    R.get(self.has_h)(V.C),
+                    R.special.alldiff(V.C, V.O, V.O2, V.R2),
                 )
             ]
         )
@@ -133,19 +139,17 @@ class OxygenGroups(KnowledgeBase):
             ]
         )
 
-        # Defining the ether group (R1-O-R2)
-        self.add_rules(
-            [
-                R.get(f"{self.layer_name}_ether_carbon")(V.C)
-                <= R.get(f"{self.layer_name}_saturated")(V.C)
-            ]
-        )
+        # Defining the ether group (R1-O-R2).
+        # An ether carbon is any C single-bonded to O and not a carbonyl C.
+        # This covers methyl/aliphatic and aromatic ethers without H counts.
         self.add_rules(
             [
                 R.get(f"{self.layer_name}_ether_carbon")(V.C)
                 <= (
                     R.get(self.carbon)(V.C),
-                    R.get(f"{self.layer_name}_aromatic_bonded")(V.C, V.Y),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.O, V.B1),
+                    R.get(f"{self.layer_name}_bond_message")(V.B1),
+                    ~R.get(f"{self.layer_name}_carbonyl_group")(V.C),
                 )
             ]
         )
@@ -167,9 +171,12 @@ class OxygenGroups(KnowledgeBase):
             [
                 R.get(f"{self.layer_name}_ether")(V.O)
                 <= (
-                    R.get(f"{self.layer_name}_ether_carbon")(V.C),
-                    R.hidden.get(f"{self.layer_name}_ether_link")(V.C, V.O, V.R),
-                    R.get(f"{self.layer_name}_ether_carbon")(V.R),
+                    R.hidden.get(f"{self.layer_name}_ether_link")(V.C1, V.O, V.C2),
+                    R.get(self.carbon)(V.C1),
+                    R.get(self.carbon)(V.C2),
+                    ~R.get(f"{self.layer_name}_carbonyl_group")(V.C1),
+                    ~R.get(f"{self.layer_name}_carbonyl_group")(V.C2),
+                    R.special.alldiff(V.C1, V.C2, V.O),
                 )
             ]
         )
@@ -241,6 +248,7 @@ class OxygenGroups(KnowledgeBase):
                     R.get(f"{self.layer_name}_bond_message")(V.B1),
                     R.get(f"{self.layer_name}_bond_message")(V.B2),
                     R.special.alldiff(V.C, V.O1, V.O2),
+                    ~R.get(f"{self.layer_name}_carbonyl_group")(V.C),
                 )
             ]
         )

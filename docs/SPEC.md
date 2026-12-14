@@ -183,7 +183,7 @@ RDKit atom properties extracted as valued predicates on each atom.
 | `num_radical_electrons` | Number of radical electrons | int |
 | `is_aromatic` | Whether atom is aromatic | bool (0/1) |
 | `hybridization` | Hybridization state (SP, SP2, SP3, etc.) | int |
-| `total_num_hs` | Total number of hydrogens | int |
+| `has_h` | Boolean: atom has at least one hydrogen | int (0/1) |
 | `degree` | Number of bonded neighbors | int |
 | `is_in_ring` | Whether atom is in a ring | bool (0/1) |
 | `chiral_tag` | Chirality tag | int |

@@ -27,16 +27,26 @@ class NitrogenGroups(KnowledgeBase):
             ]
         )
 
-        # Defining amine group (R1-C-N(-R2)-R3)
-        # TODO: this won't work for datasets with implicit hydrogens (primary, secondary amines)
+        # Defining amine group (R1-C-N(-R2)-R3).
         self.add_rules(
             [
+                R.get(f"{self.layer_name}_amine")(V.N)
+                <= (
+                    R.get(self.nitrogen)(V.N),
+                    R.get(self.has_h)(V.N),
+                    R.get(self.carbon)(V.C),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.N, V.C, V.B),
+                    R.get(f"{self.layer_name}_bond_message")(V.B),
+                    ~R.hidden.get(f"{self.layer_name}_n_carbonyl")(V.N),
+                    ~R.hidden.get(f"{self.layer_name}_n_quaternary")(V.N),
+                    ~R.get(f"{self.layer_name}_imine")(V.N),
+                ),
                 R.get(f"{self.layer_name}_amine")(V.N)
                 <= (
                     R.get(f"{self.layer_name}_amino_group")(V.N, V.C, V.R1, V.R2),
                     ~R.hidden.get(f"{self.layer_name}_n_carbonyl")(V.N),
                     ~R.hidden.get(f"{self.layer_name}_n_quaternary")(V.N),
-                )
+                ),
             ]
         )
 
@@ -78,15 +88,77 @@ class NitrogenGroups(KnowledgeBase):
             ]
         )
 
-        # Defining amide group (R-C(=O)-N(-R1)-R2)
+        # Defining amide group (R-C(=O)-N(-R1)-R2).
+        # A carbonyl C bonded to N, =O and -O is a carbamate, not an amide.
+        self.add_rules(
+            [
+                R.hidden.get(f"{self.layer_name}_alkoxy_carbon")(V.C)
+                <= (
+                    R.get(self.carbon)(V.C),
+                    R.get(self.oxygen)(V.O1),
+                    R.get(self.oxygen)(V.O2),
+                    R.get(self.nitrogen)(V.N),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.O1, V.B1),
+                    R.hidden.get(f"{self.layer_name}_double_bonded")(V.C, V.O2, V.B2),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.N, V.B3),
+                    R.get(f"{self.layer_name}_bond_message")(V.B1),
+                    R.get(f"{self.layer_name}_bond_message")(V.B2),
+                    R.get(f"{self.layer_name}_bond_message")(V.B3),
+                    R.special.alldiff(V.C, V.O1, V.O2, V.N),
+                )
+            ]
+        )
+        # amide_carbonyl intentionally does not require a carbon R on the
+        # carbonyl C, so formamides (R = H) work in implicit graphs.
+        self.add_rules(
+            [
+                R.hidden.get(f"{self.layer_name}_amide_carbonyl")(V.C, V.O, V.N)
+                <= (
+                    R.get(self.carbon)(V.C),
+                    R.get(self.oxygen)(V.O),
+                    R.get(self.nitrogen)(V.N),
+                    R.hidden.get(f"{self.layer_name}_double_bonded")(V.C, V.O, V.B1),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.N, V.B2),
+                    R.get(f"{self.layer_name}_bond_message")(V.B1),
+                    R.get(f"{self.layer_name}_bond_message")(V.B2),
+                    R.special.alldiff(V.C, V.O, V.N),
+                    # Reject carbamates, which are alkoxy carbonyls.
+                    ~R.hidden.get(f"{self.layer_name}_alkoxy_carbon")(V.C),
+                )
+            ]
+        )
+        self.add_rules(
+            [
+                # N has H and is attached to the carbonyl C; allow a second
+                # carbon substituent (secondary amide) but exclude O/S so
+                # carbamates/thioamides are not called amides.
+                R.hidden.get(f"{self.layer_name}_amide_n_h")(V.N, V.C)
+                <= (
+                    R.get(self.nitrogen)(V.N),
+                    R.get(self.carbon)(V.C),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.N, V.C, V.B0),
+                    R.get(f"{self.layer_name}_bond_message")(V.B0),
+                    R.get(self.has_h)(V.N),
+                    ~R.hidden.get(f"{self.layer_name}_single_bonded")(V.N, V.O),
+                    ~R.hidden.get(f"{self.layer_name}_single_bonded")(V.N, V.S),
+                    R.special.alldiff(V.N, V.C),
+                )
+            ]
+        )
         self.add_rules(
             [
                 R.get(f"{self.layer_name}_amide")(V.N)
                 <= (
-                    R.get(f"{self.layer_name}_carbonyl_group")(V.C, V.O, V.R, V.N),
+                    R.hidden.get(f"{self.layer_name}_amide_n_h")(V.N, V.C),
+                    R.hidden.get(f"{self.layer_name}_amide_carbonyl")(V.C, V.O, V.N),
+                    R.special.alldiff(V.C, V.O, V.N),
+                ),
+                R.get(f"{self.layer_name}_amide")(V.N)
+                <= (
+                    R.hidden.get(f"{self.layer_name}_amide_carbonyl")(V.C, V.O, V.N),
                     R.get(f"{self.layer_name}_amino_group")(V.N, V.C, V.R1, V.R2),
-                    R.special.alldiff(V.R, V.R1, V.R2, V.C, V.O, V.N),
-                )
+                    R.special.alldiff(V.R1, V.R2, V.C, V.O, V.N),
+                ),
             ]
         )
 
@@ -109,6 +181,91 @@ class NitrogenGroups(KnowledgeBase):
                 )
             ]
         )
+        self.add_rules(
+            [
+                # Aldimine: the carbonyl C has one carbon substituent and H.
+                R.get(f"{self.layer_name}_imine")(V.N)
+                <= (
+                    R.get(self.carbon)(V.C),
+                    R.get(self.nitrogen)(V.N),
+                    R.hidden.get(f"{self.layer_name}_double_bonded")(V.C, V.N, V.B),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.R1, V.B1),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.N, V.R, V.B3),
+                    R.get(f"{self.layer_name}_bond_message")(V.B),
+                    R.get(f"{self.layer_name}_bond_message")(V.B1),
+                    R.get(f"{self.layer_name}_bond_message")(V.B3),
+                    R.get(self.has_h)(V.C),
+                    R.special.alldiff(V.R, V.R1, V.C, V.N),
+                )
+            ]
+        )
+
+        # Imine variants with implicit H on N (heavy-atom graphs). The rules
+        # above require an N substituent; these cover N-H imines such as
+        # R-C(=N-H)-R' and R-C(=N-H)-R.
+        self.add_rules(
+            [
+                R.get(f"{self.layer_name}_imine")(V.N)
+                <= (
+                    R.get(self.carbon)(V.C),
+                    R.get(self.nitrogen)(V.N),
+                    R.hidden.get(f"{self.layer_name}_double_bonded")(V.C, V.N, V.B),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.R1, V.B1),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.R2, V.B2),
+                    R.get(f"{self.layer_name}_bond_message")(V.B),
+                    R.get(f"{self.layer_name}_bond_message")(V.B1),
+                    R.get(f"{self.layer_name}_bond_message")(V.B2),
+                    R.get(self.has_h)(V.N),
+                    R.special.alldiff(V.C, V.N, V.R1, V.R2),
+                )
+            ]
+        )
+        self.add_rules(
+            [
+                R.get(f"{self.layer_name}_imine")(V.N)
+                <= (
+                    R.get(self.carbon)(V.C),
+                    R.get(self.nitrogen)(V.N),
+                    R.hidden.get(f"{self.layer_name}_double_bonded")(V.C, V.N, V.B),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.R1, V.B1),
+                    R.get(f"{self.layer_name}_bond_message")(V.B),
+                    R.get(f"{self.layer_name}_bond_message")(V.B1),
+                    R.get(self.has_h)(V.C),
+                    R.get(self.has_h)(V.N),
+                    R.special.alldiff(V.C, V.N, V.R1),
+                )
+            ]
+        )
+        self.add_rules(
+            [
+                R.get(f"{self.layer_name}_imine")(V.N)
+                <= (
+                    R.get(self.carbon)(V.C),
+                    R.get(self.nitrogen)(V.N),
+                    R.hidden.get(f"{self.layer_name}_double_bonded")(V.C, V.N, V.B),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.N, V.R, V.B3),
+                    R.get(f"{self.layer_name}_bond_message")(V.B),
+                    R.get(f"{self.layer_name}_bond_message")(V.B3),
+                    R.get(self.has_h)(V.C),
+                    R.special.alldiff(V.C, V.N, V.R),
+                )
+            ]
+        )
+        self.add_rules(
+            [
+                # Formaldehyde imine: no heavy substituent on either atom.
+                R.get(f"{self.layer_name}_imine")(V.N)
+                <= (
+                    R.get(self.carbon)(V.C),
+                    R.get(self.nitrogen)(V.N),
+                    R.hidden.get(f"{self.layer_name}_double_bonded")(V.C, V.N, V.B),
+                    R.get(f"{self.layer_name}_bond_message")(V.B),
+                    R.get(self.has_h)(V.C),
+                    R.get(self.has_h)(V.N),
+                    R.special.alldiff(V.C, V.N),
+                )
+            ]
+        )
 
         # Defining imide group (R1-C(=O)-N(-R)-C(=O)-R2)
         self.add_rules(
@@ -123,6 +280,22 @@ class NitrogenGroups(KnowledgeBase):
                     R.hidden.get(f"{self.layer_name}_single_bonded")(V.N, V.R, V.B),
                     R.get(f"{self.layer_name}_bond_message")(V.B),
                     R.special.alldiff(V.R, V.R1, V.R2, V.C1, V.C2, V.N, V.O1, V.O2),
+                )
+            ]
+        )
+
+        # N-H imide variant for heavy-atom graphs.
+        self.add_rules(
+            [
+                R.get(f"{self.layer_name}_imide")(V.N)
+                <= (
+                    R.get(self.carbon)(V.C1),
+                    R.get(self.nitrogen)(V.N),
+                    R.get(self.carbon)(V.C2),
+                    R.get(f"{self.layer_name}_carbonyl_group")(V.C1, V.O1, V.R1, V.N),
+                    R.get(f"{self.layer_name}_carbonyl_group")(V.C2, V.O2, V.R2, V.N),
+                    R.get(self.has_h)(V.N),
+                    R.special.alldiff(V.R1, V.R2, V.C1, V.C2, V.N, V.O1, V.O2),
                 )
             ]
         )
@@ -437,12 +610,12 @@ class NitrogenGroups(KnowledgeBase):
                 R.get(f"{self.layer_name}_carbamate")(V.N)
                 <= (
                     R.get(f"{self.layer_name}_carbonyl_group")(V.C, V.O1, V.O2, V.N),
-                    R.get(f"{self.layer_name}_amino_group")(V.N, V.C, V.R1, V.R2),
+                    R.get(self.nitrogen)(V.N),
                     R.get(self.oxygen)(V.O2),
                     R.get(self.carbon)(V.R),
                     R.hidden.get(f"{self.layer_name}_single_bonded")(V.O2, V.R, V.B1),
                     R.get(f"{self.layer_name}_bond_message")(V.B1),
-                    R.special.alldiff(V.R, V.R1, V.R2, V.C, V.O1, V.O2, V.N),
+                    R.special.alldiff(V.R, V.C, V.O1, V.O2, V.N),
                 )
             ]
         )

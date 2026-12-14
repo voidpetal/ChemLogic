@@ -25,12 +25,17 @@ class TestNodeLevelPredicates:
             with open(f"{tmpdir}/test_default_examples.txt") as f:
                 content = f.read()
 
-            # Should not contain any atom feature predicates
-            for feat_name in ATOM_FEATURE_MAP.keys():
+            # Should not contain any RDKit atom-feature predicates. has_h is
+            # deliberately still emitted as a rule predicate: it records which
+            # heavy atoms carry implicit H and is required by the chemistry rules.
+            for feat_name in ATOM_FEATURE_MAP:
+                if feat_name == "has_h":
+                    continue
                 # Feature predicates have format: "{value} feature_name(atom_id)"
                 assert f"{feat_name}(" not in content, (
                     f"Should not have {feat_name} predicate when atom_features=None"
                 )
+            assert "has_h(" in content
 
     def test_atom_features_formal_charge_on_charged_molecule(self):
         """NH4+ has nitrogen with formal_charge=1."""
@@ -94,7 +99,7 @@ class TestNodeLevelPredicates:
             # Should have predicates for features with non-zero values
             # Benzene carbons: is_aromatic=1, hybridization=3(SP2), degree=3, is_in_ring=1
             # Benzene hydrogens: degree=1
-            # Features with all-zero values are omitted: formal_charge, num_radical_electrons, chiral_tag, total_num_hs
+            # Features with all-zero values are omitted: formal_charge, num_radical_electrons, chiral_tag
             assert "is_aromatic(" in content, f"Missing is_aromatic. Got: {content}"
             assert "hybridization(" in content, f"Missing hybridization. Got: {content}"
             assert "degree(" in content, f"Missing degree. Got: {content}"

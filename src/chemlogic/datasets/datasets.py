@@ -87,6 +87,7 @@ def get_dataset(
     bond_features: str | list[str] | None = None,
     graph_features: dict | None = None,
     num_outputs: int = 1,
+    explicit_hydrogens: bool = False,
     bond_types: list[str] | None = None,
     single_bond: str | None = None,
     double_bond: str | None = None,
@@ -107,7 +108,7 @@ def get_dataset(
         labels (list[int], optional): A list of integer labels to build the dataset with.
         atom_features (str | list[str] | None): Atom features to extract as node-level predicates.
             - None: No additional features (default, backward compatible)
-            - 'all': Extract all 8 available RDKit atom features
+            - 'all': Extract all available RDKit atom features
             - list[str]: Extract only specified features (e.g., ['formal_charge', 'is_aromatic'])
         bond_features (str | list[str] | None): Bond features to extract as edge-level predicates.
             - None: No additional features (default, backward compatible)
@@ -135,6 +136,7 @@ def get_dataset(
             atom_features=atom_features,
             bond_features=bond_features,
             num_outputs=num_outputs,
+            explicit_hydrogens=explicit_hydrogens,
         )
 
     # Custom dataset with custom examples/queries files, or from custom datasets
