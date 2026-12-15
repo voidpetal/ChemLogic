@@ -40,6 +40,31 @@ BOND_FEATURE_MAP = {
 }
 
 
+def _resolve_feature_names(
+    features: str | list[str] | None,
+    feature_map: dict,
+    kind: str,
+) -> list[str]:
+    """Normalize feature selection to a validated list of names.
+
+    Accepts ``None``, a single feature name (``"degree"``), ``"all"``, or an
+    iterable of feature names.
+    """
+    if features is None:
+        return []
+    if features == "all":
+        return list(feature_map)
+
+    names = [features] if isinstance(features, str) else list(features)
+    unknown = set(names) - feature_map.keys()
+    if unknown:
+        raise ValueError(
+            f"Unknown {kind} features: {unknown}. Available: {list(feature_map)}"
+        )
+
+    return names
+
+
 def smiles_to_pyg(
     smiles: str, explicit_hydrogens=True, atom_features=None, bond_features=None
 ):
@@ -51,11 +76,11 @@ def smiles_to_pyg(
         explicit_hydrogens (bool): Add explicit hydrogens, default True
         atom_features (str | list[str] | None): Atom features to extract.
             - None: No additional features (default, backward compatible)
-            - 'all': Extract all available features from ATOM_FEATURE_MAP
+            - str: A single feature name, or 'all' for every feature
             - list[str]: Extract only specified features
         bond_features (str | list[str] | None): Bond features to extract.
             - None: No additional features (default, backward compatible)
-            - 'all': Extract all available features from BOND_FEATURE_MAP
+            - str: A single feature name, or 'all' for every feature
             - list[str]: Extract only specified features
 
     Returns:
@@ -67,33 +92,9 @@ def smiles_to_pyg(
     if explicit_hydrogens:
         mol = AddHs(mol)
 
-    # Resolve atom_features to list of feature names
-    if atom_features == "all":
-        atom_feature_names = list(ATOM_FEATURE_MAP.keys())
-    elif atom_features is not None:
-        for f in atom_features:
-            if f not in ATOM_FEATURE_MAP:
-                raise ValueError(
-                    f"Unknown atom feature: '{f}'. "
-                    f"Available: {list(ATOM_FEATURE_MAP.keys())}"
-                )
-        atom_feature_names = atom_features
-    else:
-        atom_feature_names = []
-
-    # Resolve bond_features to list of feature names
-    if bond_features == "all":
-        bond_feature_names = list(BOND_FEATURE_MAP.keys())
-    elif bond_features is not None:
-        for f in bond_features:
-            if f not in BOND_FEATURE_MAP:
-                raise ValueError(
-                    f"Unknown bond feature: '{f}'. "
-                    f"Available: {list(BOND_FEATURE_MAP.keys())}"
-                )
-        bond_feature_names = bond_features
-    else:
-        bond_feature_names = []
+    # Resolve feature names (a bare string is one feature, not a sequence of characters)
+    atom_feature_names = _resolve_feature_names(atom_features, ATOM_FEATURE_MAP, "atom")
+    bond_feature_names = _resolve_feature_names(bond_features, BOND_FEATURE_MAP, "bond")
 
     # Convert mol to a NetworkX graph
     graph = nx.Graph()
@@ -243,12 +244,12 @@ def get_dataset_and_mappings(
             These become valued predicates: "<46.07> mol_weight" in the examples file.
         atom_features: Atom features to extract as node-level predicates.
             - None: No additional features (default, backward compatible)
-            - 'all': Extract all available features from ATOM_FEATURE_MAP
+            - str: A single feature name, or 'all' for every available atom feature
             - list[str]: Extract only specified features
             These become valued predicates: "<value> feature_name(atom_id)" in examples.
         bond_features: Bond features to extract as edge-level predicates.
             - None: No additional features (default, backward compatible)
-            - 'all': Extract all available features from BOND_FEATURE_MAP
+            - str: A single feature name, or 'all' for every available bond feature
             - list[str]: Extract only specified features
             These become valued predicates: "<value> feature_name(bond_id)" in examples.
         broadcast_graph_features: If True, add graph features to ALL atoms instead of
@@ -259,21 +260,9 @@ def get_dataset_and_mappings(
     output_location = Path(output_location)
     output_location.mkdir(parents=True, exist_ok=True)
 
-    # Resolve atom_features to list of feature names for predicate generation
-    if atom_features == "all":
-        atom_feature_names = list(ATOM_FEATURE_MAP.keys())
-    elif atom_features:
-        atom_feature_names = atom_features
-    else:
-        atom_feature_names = []
-
-    # Resolve bond_features to list of feature names for predicate generation
-    if bond_features == "all":
-        bond_feature_names = list(BOND_FEATURE_MAP.keys())
-    elif bond_features:
-        bond_feature_names = bond_features
-    else:
-        bond_feature_names = []
+    # Resolve feature names (a bare string is one feature, not a sequence of characters)
+    atom_feature_names = _resolve_feature_names(atom_features, ATOM_FEATURE_MAP, "atom")
+    bond_feature_names = _resolve_feature_names(bond_features, BOND_FEATURE_MAP, "bond")
 
     # convert the SMILES list to list of neuralogic tensors
     # Pass atom_features and bond_features to smiles_to_pyg so features are stored in PyG graph

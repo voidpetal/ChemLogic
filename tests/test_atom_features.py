@@ -23,7 +23,7 @@ class TestAtomFeatureExtraction:
 
         g = smiles_to_pyg("CCO", atom_features="all")
         # Should have all feature attributes
-        for feat_name in ATOM_FEATURE_MAP.keys():
+        for feat_name in ATOM_FEATURE_MAP:
             assert hasattr(g, feat_name), f"Should have {feat_name} attribute"
 
     def test_atom_features_specific_list(self):
@@ -64,6 +64,67 @@ class TestAtomFeatureExtraction:
         with pytest.raises(ValueError) as excinfo:
             smiles_to_pyg("CCO", atom_features=["invalid_feature"])
         assert "invalid_feature" in str(excinfo.value)
+
+    def test_atom_features_single_string(self):
+        """A bare string should be one feature, not an iterable of characters."""
+        from chemlogic.datasets.utils.smiles_conversion import smiles_to_pyg
+
+        g = smiles_to_pyg("CCO", atom_features="degree")
+        assert hasattr(g, "degree")
+        assert not hasattr(g, "hybridization")
+
+    def test_bond_features_single_string(self):
+        """A bare bond-feature string should also be a single feature."""
+        from chemlogic.datasets.utils.smiles_conversion import smiles_to_pyg
+
+        g = smiles_to_pyg("CCO", bond_features="is_aromatic")
+        assert hasattr(g, "is_aromatic")
+        assert not hasattr(g, "is_conjugated")
+
+    def test_invalid_single_string_reports_full_name(self):
+        """The error should name the whole feature, not its first character."""
+        from chemlogic.datasets.utils.smiles_conversion import smiles_to_pyg
+
+        with pytest.raises(ValueError) as excinfo:
+            smiles_to_pyg("CCO", atom_features="invalid_feature")
+        message = str(excinfo.value)
+        assert "invalid_feature" in message
+        assert "'i'" not in message
+
+    def test_dataset_single_atom_feature_string(self, tmp_path):
+        """SmilesDataset should accept a single feature name string."""
+        from chemlogic.datasets.SmilesDataset import SmilesDataset
+
+        SmilesDataset(
+            ["CCO", "c1ccccc1"],
+            labels=[0, 1],
+            param_size=4,
+            dataset_name="test_single_feature",
+            atom_features="degree",
+            output_directory=str(tmp_path),
+            keep=True,
+        )
+        content = (tmp_path / "test_single_feature_examples.txt").read_text()
+        assert "degree(" in content
+        assert "hybridization(" not in content
+
+    def test_pipeline_single_atom_feature_string(self):
+        """Pipeline should accept a single atom-feature name string."""
+        from chemlogic.utils.Pipeline import Pipeline
+
+        pipeline = Pipeline(
+            "test_single_feature_pipeline",
+            "gnn",
+            4,
+            1,
+            smiles_list=["CCO", "c1ccccc1"],
+            labels=[0, 1],
+            atom_features="degree",
+            task="classification",
+        )
+        template = str(pipeline.template)
+        assert "degree" in template
+        assert "hybridization" not in template
 
     def test_atom_feature_map_exists(self):
         """ATOM_FEATURE_MAP should be exported and contain expected features."""

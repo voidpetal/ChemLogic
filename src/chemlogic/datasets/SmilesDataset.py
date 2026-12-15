@@ -53,13 +53,13 @@ class SmilesDataset(Dataset):
             keep (Optional[bool]): Whether to keep the created files or not.
             atom_features (str | list[str] | None): Atom features to extract as node-level predicates.
                 - None: No additional features (default, backward compatible)
-                - 'all': Extract all 8 available RDKit atom features
+                - str: A single feature name, or 'all' for all 8 available RDKit atom features
                 - list[str]: Extract only specified features (e.g., ['formal_charge', 'is_aromatic'])
                 Available features: formal_charge, num_radical_electrons, is_aromatic,
                 hybridization, total_num_hs, degree, is_in_ring, chiral_tag
             bond_features (str | list[str] | None): Bond features to extract as edge-level predicates.
                 - None: No additional features (default, backward compatible)
-                - 'all': Extract all 4 available RDKit bond features
+                - str: A single feature name, or 'all' for all 4 available RDKit bond features
                 - list[str]: Extract only specified features (e.g., ['is_aromatic', 'is_conjugated'])
                 Available features: is_aromatic, is_conjugated, is_in_ring, stereo
             broadcast_graph_features (bool): If True, broadcast graph features to all atoms
