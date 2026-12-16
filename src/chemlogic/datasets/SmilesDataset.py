@@ -39,6 +39,9 @@ class SmilesDataset(Dataset):
         broadcast_graph_features: bool = False,
         num_outputs: int = 1,
         explicit_hydrogens: bool = False,
+        use_3d: bool = False,
+        conformer_seed: int = 42,
+        optimize_3d: bool = True,
     ):
         """
         Create a custom dataset from SMILES.
@@ -71,6 +74,11 @@ class SmilesDataset(Dataset):
                 Default: False (use synthetic graph node approach).
             explicit_hydrogens (bool): If False (default), build a heavy-atom
                 graph. If True, add explicit H atoms.
+            use_3d (bool): If True, generate a 3D conformer per molecule and add
+                x/y/z coordinates as atom predicates. Default: False.
+            conformer_seed (int): Random seed for ETKDG conformer generation.
+            optimize_3d (bool): Optimize conformers with MMFF94/UFF.
+
         """
 
         # Handle DataFrame input
@@ -114,6 +122,9 @@ class SmilesDataset(Dataset):
         self.broadcast_graph_features = broadcast_graph_features
         self.explicit_hydrogens = explicit_hydrogens
         self.num_outputs = num_outputs
+        self.use_3d = use_3d
+        self.conformer_seed = conformer_seed
+        self.optimize_3d = optimize_3d
 
         # Placeholder for atom and bond types
         atom_types = ["placeholder"]
@@ -167,6 +178,9 @@ class SmilesDataset(Dataset):
             broadcast_graph_features=self.broadcast_graph_features,
             explicit_hydrogens=self.explicit_hydrogens,
             num_outputs=self.num_outputs,
+            use_3d=self.use_3d,
+            conformer_seed=self.conformer_seed,
+            optimize_3d=self.optimize_3d,
         )
         self.atom_types = atom_types
         self.bond_types = list(
@@ -203,6 +217,19 @@ class SmilesDataset(Dataset):
                         <= R.get(feat_name)(V.A)
                     )
                     for feat_name in self.atom_feature_names
+                ]
+            )
+
+        # Add rules for 3D coordinates (node-level): x/y/z are valued atom
+        # predicates contributing scalar weights to atom_embed, like other features.
+        if getattr(self, "use_3d", False):
+            self.add_rules(
+                [
+                    (
+                        R.get(self.node_embed)(V.A)[self.param_size,]
+                        <= R.get(feat_name)(V.A)
+                    )
+                    for feat_name in ("x_coord", "y_coord", "z_coord")
                 ]
             )
 
