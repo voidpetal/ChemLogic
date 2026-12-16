@@ -10,6 +10,8 @@ from rdkit import Chem
 from rdkit.Chem import AddHs, GetPeriodicTable, MolFromSmiles
 from torch_geometric.utils import from_networkx
 
+from chemlogic.datasets.utils.coordinates import generate_3d_coordinates
+
 # Uranium is the heaviest naturally occurring element.
 # Beyond that, elements are typically synthesized in laboratories and have short half-lives
 # We will use the first 92 elements in the periodic table as possible atom types
@@ -233,6 +235,12 @@ def get_unique_atoms_and_bonds(file_path):
     return list(unique_atoms), list(unique_bonds)
 
 
+def _format_coordinate(value: float) -> str:
+    """Format a coordinate as a PyNeuraLogic valued-fact weight."""
+    value = 0.0 if abs(value) < 5e-5 else value
+    return f"<{value:.4f}>"
+
+
 def get_dataset_and_mappings(
     smiles_list,
     labels=None,
@@ -244,6 +252,9 @@ def get_dataset_and_mappings(
     broadcast_graph_features=False,
     num_outputs=1,
     explicit_hydrogens: bool = False,
+    use_3d=False,
+    conformer_seed=42,
+    optimize_3d=True,
 ):
     """Create the neuralogic dataset from list of smiles and also dump it as text files.
 
@@ -273,6 +284,13 @@ def get_dataset_and_mappings(
             hydrogen and 0 otherwise: has_h is a boolean existence predicate.
             If True, add explicit H atoms; heavy atoms keep has_h and added H
             atoms get 0.
+        use_3d: If True, generate a 3D conformer per molecule and add its
+            per-atom x/y/z coordinates as valued atom predicates
+            (``x_coord``/``y_coord``/``z_coord``). Requires SMILES-based input.
+        conformer_seed: Random seed for ETKDG conformer generation; the same
+            seed is used for every molecule.
+        optimize_3d: Optimize conformers with MMFF94/UFF before extracting coords.
+
     """
     assert len(smiles_list) == len(labels) if labels is not None else True
     output_location = Path(output_location)
@@ -294,6 +312,28 @@ def get_dataset_and_mappings(
         for smile in smiles_list
     ]
     graphs = [Data.from_pyg(g)[0] for g in pyg_graphs]
+
+    # Optionally generate 3D conformers.  Atom order matches the PyG graphs
+    # because both use AddHs on the same SMILES (RDKit assigns atom indices
+    # deterministically); the length check guards against silent misalignment.
+    coordinates_list = None
+    if use_3d:
+        coordinates_list = []
+        for idx, smile in enumerate(smiles_list):
+            conformer = generate_3d_coordinates(
+                smile,
+                seed=conformer_seed,
+                optimize=optimize_3d,
+                explicit_hydrogens=explicit_hydrogens,
+            )
+            coords = conformer.coordinates
+            if coords.shape[0] != pyg_graphs[idx].x.size(0):
+                raise RuntimeError(
+                    f"3D/2D atom count mismatch for {smile!r}: "
+                    f"{coords.shape[0]} 3D atoms vs "
+                    f"{pyg_graphs[idx].x.size(0)} graph atoms"
+                )
+            coordinates_list.append(coords)
 
     # Add label if available - this behaved bit weird in generation of queries.txt -> "[1.0] predict." instead of "1 predict." so generating this file manually instead
 
@@ -428,6 +468,14 @@ def get_dataset_and_mappings(
                         )
                         if value != 0:
                             new_predicates.append(f"<{value}> {feat_name}({atom_id})")
+
+            # Add 3D coordinates as valued atom predicates:
+            # "<x> x_coord(atom_id)", "<y> y_coord(atom_id)", "<z> z_coord(atom_id)".
+            if coordinates_list is not None:
+                for atom_id, (x, y, z) in enumerate(coordinates_list[idx]):
+                    new_predicates.append(f"{_format_coordinate(x)} x_coord({atom_id})")
+                    new_predicates.append(f"{_format_coordinate(y)} y_coord({atom_id})")
+                    new_predicates.append(f"{_format_coordinate(z)} z_coord({atom_id})")
 
             # Add edge-level (bond) features as valued predicates: "<value> feature_name(bond_id)"
             # Skip 0 values - they contribute nothing to the prediction

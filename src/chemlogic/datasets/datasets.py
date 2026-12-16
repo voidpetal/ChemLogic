@@ -88,6 +88,9 @@ def get_dataset(
     graph_features: dict | None = None,
     num_outputs: int = 1,
     explicit_hydrogens: bool = False,
+    use_3d: bool = False,
+    conformer_seed: int = 42,
+    optimize_3d: bool = True,
     bond_types: list[str] | None = None,
     single_bond: str | None = None,
     double_bond: str | None = None,
@@ -118,6 +121,11 @@ def get_dataset(
         single_bond, double_bond, triple_bond (str | None): Custom bond-order predicates.
         aliphatic_bonds, aromatic_bonds (list[str] | None): Custom bond-role predicates.
         phosphor (str | None): Dataset-specific phosphorus atom predicate for custom files.
+        use_3d (bool): Generate 3D conformers and add x/y/z atom predicates
+        (SMILES input only).
+        conformer_seed (int): Random seed for ETKDG conformer generation; the
+            same seed is used for every molecule.
+        optimize_3d (bool): Optimize 3D conformers with MMFF94/UFF.
     Returns:
         An instance of the dataset class.
 
@@ -137,6 +145,9 @@ def get_dataset(
             bond_features=bond_features,
             num_outputs=num_outputs,
             explicit_hydrogens=explicit_hydrogens,
+            use_3d=use_3d,
+            conformer_seed=conformer_seed,
+            optimize_3d=optimize_3d,
         )
 
     # Custom dataset with custom examples/queries files, or from custom datasets

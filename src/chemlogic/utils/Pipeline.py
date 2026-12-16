@@ -57,6 +57,9 @@ class Pipeline:
         graph_features: dict | None = None,
         num_outputs: int = 1,
         explicit_hydrogens: bool = False,
+        use_3d: bool = False,
+        conformer_seed: int = 42,
+        optimize_3d: bool = True,
         custom_rules=None,
         custom_input: str | None = None,
         custom_output: str | None = None,
@@ -91,6 +94,10 @@ class Pipeline:
         :param custom_output: Predicate produced by ``custom_rules`` as its output.
         :param explicit_hydrogens: If False (default), build a heavy-atom
             graph. If True, add explicit H atoms.
+        :param use_3d: Generate 3D conformers and add x/y/z atom predicates (SMILES datasets only).
+        :param conformer_seed: Random seed for ETKDG conformer generation.
+        :param optimize_3d: Optimize 3D conformers with MMFF94/UFF.
+
         :return: A tuple containing the template and dataset.
         """
 
@@ -103,6 +110,11 @@ class Pipeline:
         if (smiles_list is not None) != (labels is not None):
             raise ValueError(
                 "If building a dataset from SMILES, provide both `smiles_list` and `labels`."
+            )
+
+        if use_3d and smiles_list is None:
+            raise ValueError(
+                "use_3d=True requires smiles_list/labels: 3D coordinates are generated from SMILES."
             )
 
         cfg = PipelineConfig(
@@ -123,6 +135,9 @@ class Pipeline:
             num_outputs=num_outputs,
             explicit_hydrogens=explicit_hydrogens,
             atom_features=atom_features,
+            use_3d=use_3d,
+            conformer_seed=conformer_seed,
+            optimize_3d=optimize_3d,
         )
 
         if smiles_list is not None:
@@ -134,6 +149,9 @@ class Pipeline:
                 "graph_features": graph_features,
                 "num_outputs": cfg.num_outputs,
                 "explicit_hydrogens": cfg.explicit_hydrogens,
+                "use_3d": use_3d,
+                "conformer_seed": conformer_seed,
+                "optimize_3d": optimize_3d,
             }
         else:
             dataset_args = {"examples": examples, "queries": queries}
@@ -374,6 +392,9 @@ class Pipeline:
 
         self.task = cfg.task
         self.num_outputs = cfg.num_outputs
+        self.use_3d = use_3d
+        self.conformer_seed = conformer_seed
+        self.optimize_3d = optimize_3d
 
         self._architecture_params = cfg.to_architecture_dict()
 
@@ -631,6 +652,9 @@ class Pipeline:
             smiles_list=smiles_list,
             labels=[0] * len(smiles_list),  # Dummy labels
             explicit_hydrogens=getattr(self.dataset, "explicit_hydrogens", True),
+            use_3d=self.use_3d,
+            conformer_seed=self.conformer_seed,
+            optimize_3d=self.optimize_3d,
         )
 
         built_dataset = self.evaluator.build_dataset(
@@ -756,6 +780,9 @@ class Pipeline:
             task=arch.get("task", "classification"),
             explicit_hydrogens=arch.get("explicit_hydrogens", True),
             atom_features=arch.get("atom_features"),
+            use_3d=arch.get("use_3d", False),
+            conformer_seed=arch.get("conformer_seed", 42),
+            optimize_3d=arch.get("optimize_3d", True),
         )
 
         # Build evaluator (needed to load weights)

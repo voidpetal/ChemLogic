@@ -25,6 +25,9 @@ _ARCH_FIELDS = {
     "num_outputs",
     "explicit_hydrogens",
     "atom_features",
+    "use_3d",
+    "conformer_seed",
+    "optimize_3d",
 }
 
 
@@ -48,6 +51,9 @@ class PipelineConfig(BaseModel):
     num_outputs: Annotated[int, Field(ge=1)] = 1
     explicit_hydrogens: bool = False
     atom_features: str | list[str] | None = None
+    use_3d: bool = False
+    conformer_seed: int = 42
+    optimize_3d: bool = True
 
     @field_validator("task")
     @classmethod
