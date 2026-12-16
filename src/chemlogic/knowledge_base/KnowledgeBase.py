@@ -28,6 +28,7 @@ class KnowledgeBase(Template):
         aromatic_bond: str = "",
         aliphatic_bond: str = "",
         hydrogen: str = "",
+        has_h: str = "has_h",
         carbon: str = "",
         oxygen: str = "",
         nitrogen: str = "",
@@ -55,6 +56,7 @@ class KnowledgeBase(Template):
             aromatic_bond (str): Predicate name for aromatic bonds.
             aliphatic_bond (str): Predicate name for aliphatic bonds.
             hydrogen (str): Predicate name for hydrogen atoms.
+            has_h (str): Predicate name for the boolean has-H atom feature.
             carbon (str): Predicate name for carbon atoms.
             oxygen (str): Predicate name for oxygen atoms.
             nitrogen (str): Predicate name for nitrogen atoms.
@@ -105,6 +107,7 @@ class KnowledgeBase(Template):
 
         # Atoms
         self.hydrogen = hydrogen
+        self.has_h = has_h
         self.carbon = carbon
         self.oxygen = oxygen
         self.nitrogen = nitrogen

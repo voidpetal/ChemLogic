@@ -135,10 +135,10 @@ class TestAtomFeatureExtraction:
             "num_radical_electrons",
             "is_aromatic",
             "hybridization",
-            "total_num_hs",
             "degree",
             "is_in_ring",
             "chiral_tag",
+            "has_h",
         ]
         for feat in expected_features:
             assert feat in ATOM_FEATURE_MAP, f"Expected {feat} in ATOM_FEATURE_MAP"

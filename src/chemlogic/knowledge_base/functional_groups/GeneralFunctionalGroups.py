@@ -88,19 +88,20 @@ class GeneralFunctionalGroups(KnowledgeBase):
             ]
         )
 
-        # Defining saturated carbons
-        # TODO: this won't work for datasets with implicit hydrogens
+        # Defining saturated carbons as carbons which have no double, triple, or aromatic bond.
         self.add_rules(
             [
+                R.hidden.get(f"{self.layer_name}_unsaturated")(V.X)
+                <= R.hidden.get(f"{self.layer_name}_double_bonded")(V.X, V.Y),
+                R.hidden.get(f"{self.layer_name}_unsaturated")(V.X)
+                <= R.hidden.get(f"{self.layer_name}_triple_bonded")(V.X, V.Y),
+                R.hidden.get(f"{self.layer_name}_unsaturated")(V.X)
+                <= R.get(f"{self.layer_name}_aromatic_bonded")(V.X, V.Y),
                 R.get(f"{self.layer_name}_saturated")(V.X)
                 <= (
                     R.get(self.carbon)(V.X),
-                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.X, V.Y1),
-                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.X, V.Y2),
-                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.X, V.Y3),
-                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.X, V.Y4),
-                    R.special.alldiff(V.Y1, V.Y2, V.Y3, V.Y4),
-                )
+                    ~R.hidden.get(f"{self.layer_name}_unsaturated")(V.X),
+                ),
             ]
         )
 
@@ -117,22 +118,19 @@ class GeneralFunctionalGroups(KnowledgeBase):
             ]
         )
 
-        # Defining hydroxyl group (O-H)
-        # TODO: this won't work for datasets with implicit hydrogens
+        # Defining hydroxyl group (O-H).
         self.add_rules(
             [
                 R.get(f"{self.layer_name}_hydroxyl")(V.O)
                 <= (
                     R.get(self.oxygen)(V.O),
-                    R.get(self.hydrogen)(V.H),
-                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.O, V.H, V.B),
-                    R.get(f"{self.layer_name}_bond_message")(V.B),
+                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.O, V.R),
+                    R.get(self.has_h)(V.O),
                 )
             ]
         )
 
         # Defining carbonyl group (R1-C(=O)-R2)
-        # TODO: this won't work for datasets with implicit hydrogens
         self.add_rules(
             [
                 R.get(f"{self.layer_name}_carbonyl_group")(V.C, V.O)

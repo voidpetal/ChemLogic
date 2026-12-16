@@ -24,10 +24,10 @@ ATOM_FEATURE_MAP = {
     "num_radical_electrons": lambda a: a.GetNumRadicalElectrons(),
     "is_aromatic": lambda a: int(a.GetIsAromatic()),
     "hybridization": lambda a: int(a.GetHybridization()),
-    "total_num_hs": lambda a: a.GetTotalNumHs(),
     "degree": lambda a: a.GetDegree(),
     "is_in_ring": lambda a: int(a.IsInRing()),
     "chiral_tag": lambda a: int(a.GetChiralTag()),
+    "has_h": lambda a: int(a.GetTotalNumHs() > 0),
 }
 
 # RDKit bond feature extractors
@@ -66,14 +66,18 @@ def _resolve_feature_names(
 
 
 def smiles_to_pyg(
-    smiles: str, explicit_hydrogens=True, atom_features=None, bond_features=None
+    smiles: str, explicit_hydrogens=False, atom_features=None, bond_features=None
 ):
     """
     Converts a SMILES string to a PyTorch Geometric (PyG) graph.
 
     Args:
         smiles (str): The SMILES representation of the molecule.
-        explicit_hydrogens (bool): Add explicit hydrogens, default True
+        explicit_hydrogens (bool): If False (default), build a heavy-atom graph.
+            Each heavy atom gets has_h=1 when it has at least one implicit
+            hydrogen and 0 otherwise: has_h is a boolean existence predicate.
+            If True, add explicit H atoms; heavy atoms keep has_h and added H
+            atoms get 0.
         atom_features (str | list[str] | None): Atom features to extract.
             - None: No additional features (default, backward compatible)
             - str: A single feature name, or 'all' for every feature
@@ -88,7 +92,8 @@ def smiles_to_pyg(
 
     """
     mol = MolFromSmiles(smiles)
-
+    # Compute explicit-H information before AddHs: after AddHs, heavy atoms report 0.
+    has_h_values = [int(atom.GetTotalNumHs() > 0) for atom in mol.GetAtoms()]
     if explicit_hydrogens:
         mol = AddHs(mol)
 
@@ -107,7 +112,14 @@ def smiles_to_pyg(
         # Build node data with x and any requested atom features
         node_data = {"x": x}
         for feat_name in atom_feature_names:
+            # has_h is computed before AddHs and attached below, so it is
+            # correct for both explicit and implicit graphs.
+            if feat_name == "has_h":
+                continue
             node_data[feat_name] = ATOM_FEATURE_MAP[feat_name](atom)
+        node_data["has_h"] = (
+            has_h_values[atom.GetIdx()] if atom.GetIdx() < len(has_h_values) else 0
+        )
 
         graph.add_node(atom.GetIdx(), **node_data)
 
@@ -231,6 +243,7 @@ def get_dataset_and_mappings(
     bond_features=None,
     broadcast_graph_features=False,
     num_outputs=1,
+    explicit_hydrogens: bool = False,
 ):
     """Create the neuralogic dataset from list of smiles and also dump it as text files.
 
@@ -255,6 +268,11 @@ def get_dataset_and_mappings(
         broadcast_graph_features: If True, add graph features to ALL atoms instead of
             a synthetic graph node. This broadcasts the same graph-level values to
             every atom, avoiding synthetic node connectivity issues.
+        explicit_hydrogens: If False (default), build a heavy-atom graph.
+            Each heavy atom gets has_h=1 when it has at least one implicit
+            hydrogen and 0 otherwise: has_h is a boolean existence predicate.
+            If True, add explicit H atoms; heavy atoms keep has_h and added H
+            atoms get 0.
     """
     assert len(smiles_list) == len(labels) if labels is not None else True
     output_location = Path(output_location)
@@ -267,7 +285,12 @@ def get_dataset_and_mappings(
     # convert the SMILES list to list of neuralogic tensors
     # Pass atom_features and bond_features to smiles_to_pyg so features are stored in PyG graph
     pyg_graphs = [
-        smiles_to_pyg(smile, atom_features=atom_features, bond_features=bond_features)
+        smiles_to_pyg(
+            smile,
+            explicit_hydrogens=explicit_hydrogens,
+            atom_features=atom_features,
+            bond_features=bond_features,
+        )
         for smile in smiles_list
     ]
     graphs = [Data.from_pyg(g)[0] for g in pyg_graphs]
@@ -297,7 +320,7 @@ def get_dataset_and_mappings(
     bond_mappings = [
         {
             (int(g.edge_index[0][i]), int(g.edge_index[1][i])): int(id) + g.x.size(0)
-            for i, id in enumerate(g.bond_id)
+            for i, id in enumerate(getattr(g, "bond_id", []))
         }
         for g in pyg_graphs
     ]
@@ -386,33 +409,33 @@ def get_dataset_and_mappings(
 
             # Add node-level (atom) features as valued predicates: "<value> feature_name(atom_id)"
             # Skip 0 values - they contribute nothing to the prediction
-            if atom_feature_names:
-                pyg_graph = pyg_graphs[idx]
-                num_atoms = pyg_graph.x.size(0)
-                for atom_id in range(num_atoms):
-                    for feat_name in atom_feature_names:
-                        # Get the feature value for this atom
-                        # Features are stored as tensors in PyG Data object
-                        if hasattr(pyg_graph, feat_name):
-                            feat_tensor = getattr(pyg_graph, feat_name)
-                            value = (
-                                feat_tensor[atom_id].item()
-                                if hasattr(feat_tensor[atom_id], "item")
-                                else feat_tensor[atom_id]
-                            )
-                            if value != 0:
-                                new_predicates.append(
-                                    f"<{value}> {feat_name}({atom_id})"
-                                )
+            # has_h is always emitted because chemical rules need it.
+            pyg_graph = pyg_graphs[idx]
+            emit_feature_names = list(atom_feature_names)
+            if "has_h" not in emit_feature_names:
+                emit_feature_names.append("has_h")
+            num_atoms = pyg_graph.x.size(0)
+            for atom_id in range(num_atoms):
+                for feat_name in emit_feature_names:
+                    # Get the feature value for this atom
+                    # Features are stored as tensors in PyG Data object
+                    if hasattr(pyg_graph, feat_name):
+                        feat_tensor = getattr(pyg_graph, feat_name)
+                        value = (
+                            feat_tensor[atom_id].item()
+                            if hasattr(feat_tensor[atom_id], "item")
+                            else feat_tensor[atom_id]
+                        )
+                        if value != 0:
+                            new_predicates.append(f"<{value}> {feat_name}({atom_id})")
 
             # Add edge-level (bond) features as valued predicates: "<value> feature_name(bond_id)"
             # Skip 0 values - they contribute nothing to the prediction
             if bond_feature_names:
                 # Re-create mol to iterate over bonds (need original bond objects for feature extraction)
                 mol = MolFromSmiles(smiles_list[idx])
-                mol = AddHs(
-                    mol
-                )  # Match the explicit_hydrogens=True default in smiles_to_pyg
+                if explicit_hydrogens:
+                    mol = AddHs(mol)
 
                 for bond in mol.GetBonds():
                     # Get the offset bond_id from bond_mappings

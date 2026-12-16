@@ -221,20 +221,17 @@ class SulfurGroups(KnowledgeBase):
                 )
             ]
         )
-        # Defining thiol group (R-S-H)
-        # TODO: this won't work for datasets with implicit hydrogens
+        # Defining thiol group (R-S-H).
         self.add_rules(
             [
                 R.get(f"{self.layer_name}_thiol")(V.S)
                 <= (
                     R.get(self.carbon)(V.C),
                     R.get(self.sulfur)(V.S),
-                    R.get(self.hydrogen)(V.H),
                     R.hidden.get(f"{self.layer_name}_single_bonded")(V.C, V.S, V.B1),
-                    R.hidden.get(f"{self.layer_name}_single_bonded")(V.S, V.H, V.B2),
                     R.get(f"{self.layer_name}_bond_message")(V.B1),
-                    R.get(f"{self.layer_name}_bond_message")(V.B2),
-                    R.special.alldiff(V.C, V.S, V.H),
+                    R.get(self.has_h)(V.S),
+                    R.special.alldiff(V.C, V.S),
                 )
             ]
         )

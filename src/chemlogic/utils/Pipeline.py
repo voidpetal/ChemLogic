@@ -56,6 +56,7 @@ class Pipeline:
         bond_features: str | list[str] | None = None,
         graph_features: dict | None = None,
         num_outputs: int = 1,
+        explicit_hydrogens: bool = False,
         custom_rules=None,
         custom_input: str | None = None,
         custom_output: str | None = None,
@@ -79,7 +80,7 @@ class Pipeline:
         :param task: The type of task, either "classification" or "regression". - default: "classification"
         :param atom_features: Atom features to extract as node-level predicates.
             - None: No additional features (default, backward compatible)
-            - 'all': Extract all 8 available RDKit atom features
+            - 'all': Extract all available RDKit atom features
             - list[str]: Extract only specified features (e.g., ['formal_charge', 'is_aromatic'])
         :param bond_features: Bond features to extract as edge-level predicates.
             - None: No additional features (default, backward compatible)
@@ -88,6 +89,8 @@ class Pipeline:
         :param custom_rules: NeuraLogic rules or Model to add as a knowledge-base feature branch.
         :param custom_input: Predicate expected by ``custom_rules`` as its input.
         :param custom_output: Predicate produced by ``custom_rules`` as its output.
+        :param explicit_hydrogens: If False (default), build a heavy-atom
+            graph. If True, add explicit H atoms.
         :return: A tuple containing the template and dataset.
         """
 
@@ -118,6 +121,8 @@ class Pipeline:
             funnel=funnel,
             task=task,
             num_outputs=num_outputs,
+            explicit_hydrogens=explicit_hydrogens,
+            atom_features=atom_features,
         )
 
         if smiles_list is not None:
@@ -128,6 +133,7 @@ class Pipeline:
                 "bond_features": bond_features,
                 "graph_features": graph_features,
                 "num_outputs": cfg.num_outputs,
+                "explicit_hydrogens": cfg.explicit_hydrogens,
             }
         else:
             dataset_args = {"examples": examples, "queries": queries}
@@ -344,7 +350,27 @@ class Pipeline:
             )
 
         self.dataset = dataset
-        self.template = dataset + template
+        # Keep a separate ChemTemplate for the rules. SmilesDataset is also a
+        # ChemTemplate and carries the examples in its `data`; using it directly
+        # as the template makes the Java backend train on the examples.
+        if isinstance(dataset, ChemTemplate):
+            self.template = template + dataset
+        else:
+            self.template = dataset + template
+
+        # Implicit graphs can contain isolated atoms (e.g. methane), which the
+        # GNN template does not otherwise ground. Allow predict for atoms with
+        # no bonds.
+        if isinstance(self.template, ChemTemplate) and model_name == "gnn":
+            self.template.add_rules(
+                [
+                    (R.get("bonded")(V.X) <= R.get("bond")(V.X, V.Y, V.B)),
+                    (
+                        R.get("gnn")(V.X)
+                        <= (R.get("atom_embed")(V.X), ~R.get("bonded")(V.X))
+                    ),
+                ]
+            )
 
         self.task = cfg.task
         self.num_outputs = cfg.num_outputs
@@ -604,6 +630,7 @@ class Pipeline:
             self.dataset.param_size,
             smiles_list=smiles_list,
             labels=[0] * len(smiles_list),  # Dummy labels
+            explicit_hydrogens=getattr(self.dataset, "explicit_hydrogens", True),
         )
 
         built_dataset = self.evaluator.build_dataset(
@@ -727,6 +754,8 @@ class Pipeline:
             smiles_list=smiles_list,
             labels=labels,
             task=arch.get("task", "classification"),
+            explicit_hydrogens=arch.get("explicit_hydrogens", True),
+            atom_features=arch.get("atom_features"),
         )
 
         # Build evaluator (needed to load weights)

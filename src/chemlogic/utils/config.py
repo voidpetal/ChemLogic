@@ -23,6 +23,8 @@ _ARCH_FIELDS = {
     "funnel",
     "task",
     "num_outputs",
+    "explicit_hydrogens",
+    "atom_features",
 }
 
 
@@ -44,6 +46,8 @@ class PipelineConfig(BaseModel):
     funnel: bool = False
     task: str = "classification"
     num_outputs: Annotated[int, Field(ge=1)] = 1
+    explicit_hydrogens: bool = False
+    atom_features: str | list[str] | None = None
 
     @field_validator("task")
     @classmethod

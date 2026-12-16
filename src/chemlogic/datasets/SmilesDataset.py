@@ -38,6 +38,7 @@ class SmilesDataset(Dataset):
         bond_features: str | list[str] | None = None,
         broadcast_graph_features: bool = False,
         num_outputs: int = 1,
+        explicit_hydrogens: bool = False,
     ):
         """
         Create a custom dataset from SMILES.
@@ -53,10 +54,12 @@ class SmilesDataset(Dataset):
             keep (Optional[bool]): Whether to keep the created files or not.
             atom_features (str | list[str] | None): Atom features to extract as node-level predicates.
                 - None: No additional features (default, backward compatible)
-                - str: A single feature name, or 'all' for all 8 available RDKit atom features
+                - str: A single feature name, or 'all' for all available RDKit atom features
                 - list[str]: Extract only specified features (e.g., ['formal_charge', 'is_aromatic'])
                 Available features: formal_charge, num_radical_electrons, is_aromatic,
-                hybridization, total_num_hs, degree, is_in_ring, chiral_tag
+                hybridization, degree, is_in_ring, chiral_tag, has_h
+                has_h is also always written as a rule predicate, even when
+                atom_features is None.
             bond_features (str | list[str] | None): Bond features to extract as edge-level predicates.
                 - None: No additional features (default, backward compatible)
                 - str: A single feature name, or 'all' for all 4 available RDKit bond features
@@ -66,6 +69,8 @@ class SmilesDataset(Dataset):
                 instead of using a synthetic graph node. This adds graph feature predicates
                 to every atom in the molecule, avoiding connectivity issues with synthetic nodes.
                 Default: False (use synthetic graph node approach).
+            explicit_hydrogens (bool): If False (default), build a heavy-atom
+                graph. If True, add explicit H atoms.
         """
 
         # Handle DataFrame input
@@ -107,6 +112,7 @@ class SmilesDataset(Dataset):
         self.atom_features = atom_features
         self.bond_features = bond_features
         self.broadcast_graph_features = broadcast_graph_features
+        self.explicit_hydrogens = explicit_hydrogens
         self.num_outputs = num_outputs
 
         # Placeholder for atom and bond types
@@ -159,6 +165,7 @@ class SmilesDataset(Dataset):
             atom_features=self.atom_features,
             bond_features=self.bond_features,
             broadcast_graph_features=self.broadcast_graph_features,
+            explicit_hydrogens=self.explicit_hydrogens,
             num_outputs=self.num_outputs,
         )
         self.atom_types = atom_types

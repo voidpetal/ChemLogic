@@ -130,7 +130,6 @@ are documented in [the API specification](SPEC.md#custom-knowledge-base-rules).
 
 ## Limitations
 
-- **Implicit hydrogens**: Some functional group patterns assume explicit hydrogens
 - **Single-task only**: No multi-task or transfer learning support
 
 ---

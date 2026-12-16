@@ -28,6 +28,14 @@ dist/
 
 # Testing artifacts
 test_*.txt
+bbbp_examples.txt
+bbbp_queries.txt
+mutag_examples.txt
+mutag_queries.txt
+mutagen_examples.txt
+mutagen_queries.txt
+custom_examples.txt
+custom_queries.txt
 
 .planning/
 .codegraph/

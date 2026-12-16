@@ -126,6 +126,7 @@ class TestGraphLevelPredicates:
             file_prefix="test_conn",
             output_location="/tmp",
             graph_features=graph_features,
+            explicit_hydrogens=True,
         )
 
         with open("/tmp/test_conn_examples.txt") as f:
