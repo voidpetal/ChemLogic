@@ -4,15 +4,6 @@ Optional experiments subpackage — requires the 'experiments' extra:
     pip install ChemLogic[experiments]
 """
 
-try:
-    import mlflow
-    import optuna as _  # noqa: F401 — verify optuna present too
-except ImportError as e:
-    raise ImportError(
-        "chemlogic.experiments requires optional dependencies. "
-        "Install them with: pip install ChemLogic[experiments]"
-    ) from e
-
 from chemlogic.utils.Pipeline import ArchitectureType, Pipeline
 
 
@@ -53,6 +44,14 @@ def main(
     Returns:
         tuple: (metric, pipeline) — AUROC or R² and the trained Pipeline.
     """
+    try:
+        import mlflow
+    except ImportError as exc:
+        raise ImportError(
+            "chemlogic.experiments.main requires optional dependencies. "
+            "Install them with: pip install ChemLogic[experiments]"
+        ) from exc
+
     with mlflow.start_run():
         max_subgraph_depth = 0
         max_cycle_size = 0
@@ -93,7 +92,7 @@ def main(
             max_depth,
             max_subgraph_depth=max_subgraph_depth,
             max_cycle_size=max_cycle_size,
-            architecture=ArchitectureType.from_string(architecture),
+            architecture=normalize_architecture(architecture),
             subgraphs=subgraphs,
             chem_rules=chemical_rules,
             smiles_list=smiles_list,
@@ -128,7 +127,7 @@ def main(
                 )
             )
         else:
-            mlflow.log_param("chem_rules", None)
+            mlflow.log_param("chem_rules", False)
         if subgraphs:
             mlflow.log_params(
                 {"subgraph_depth": max_subgraph_depth, "cycle_size": max_cycle_size}
@@ -150,7 +149,7 @@ def main(
                 )
             )
         else:
-            mlflow.log_param("subgraphs", None)
+            mlflow.log_param("subgraphs", False)
         mlflow.log_metrics(
             {"train_loss": train_loss, "test_loss": test_loss, "metric": metric}
         )

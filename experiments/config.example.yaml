@@ -1,0 +1,41 @@
+# Example configuration for `python -m chemlogic.experiments`.
+#
+# Run with:
+#   python -m chemlogic.experiments --config experiments/config.example.yaml
+#
+# MLflow tracking is enabled by default. Add --no-mlflow (or set
+# mlflow.enabled to false) for console-only runs, and use --dry-run to validate
+# the config without training.
+
+dataset: custom
+model: gnn
+task: regression
+
+param_size: 4
+layers: 2
+max_depth: 2
+max_subgraph_depth: 5
+max_cycle_size: 10
+architecture: bare
+
+epochs: 100
+lr: 0.001
+split_ratio: 0.75
+batches: 1
+
+# Path to a CSV with SMILES and a numeric/categorical target column.
+data:
+  csv: train.csv
+  smiles_column: SMILES
+  target_column: Tm
+
+# Set to true to enable chemical-rule / subgraph features.
+chemical_rules: false
+subgraphs: false
+
+mlflow:
+  enabled: true
+  experiment: ChemLogic
+  # tracking_uri: file:mlruns
+  # run_name: melting-point-baseline
+  log_config: true
