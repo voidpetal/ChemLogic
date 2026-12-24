@@ -184,11 +184,23 @@ class Pipeline:
                 "subg_input": dataset.node_embed,
                 "subg_output": "predict",
             }
-            template += [
-                (R.get("kb_features")(V.X) <= R.get(dataset.node_embed)(V.X)),
-                (R.get("kb_features")(V.X) <= R.get("sub_subgraph_pattern")(V.X)),
-                (R.get("kb_features")(V.X) <= R.get("chem_chem_rules")(V.X)),
+            kb_rules = [
+                (
+                    R.get("kb_features")(V.X)[cfg.param_size, cfg.param_size]
+                    <= R.get(dataset.node_embed)(V.X)
+                )
             ]
+            if cfg.chem_rules:
+                kb_rules.append(
+                    R.get("kb_features")(V.X)[cfg.param_size, cfg.param_size]
+                    <= R.get("chem_chem_rules")(V.X)[cfg.param_size, cfg.param_size]
+                )
+            if cfg.subgraphs:
+                kb_rules.append(
+                    R.get("kb_features")(V.X)[cfg.param_size, cfg.param_size]
+                    <= R.get("sub_pattern")(V.X)[cfg.param_size, cfg.param_size]
+                )
+            template += kb_rules
 
         elif architecture == ArchitectureType.CCD:
             io_layers = {
@@ -200,11 +212,12 @@ class Pipeline:
                 "subg_output": "predict",
             }
             template += [
-                (R.get("kb_features")(V.X) <= R.get(dataset.node_embed)(V.X)),
                 (
                     R.get("kb_features")(V.X)
-                    <= R.get(f"{model_name.split('_')[0]}")(V.X)
-                ),
+                    <= R.get(model_name.split("_")[0])(V.X)[
+                        cfg.param_size, cfg.param_size
+                    ]
+                )
             ]
         else:
             raise ValueError(
