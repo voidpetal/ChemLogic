@@ -5,14 +5,14 @@ description = "ChemLogic is a neurosymbolic framework that integrates relational
 authors = [
     {name = "Kai Hodzic", email = "hodzic.e.k@outlook.com"},
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "neuralogic>=0.9",
     "scikit-learn>=1.6.1",
     "RDKit>=2025.3.2",
     "pysmiles>=2.0.0",
     "torch-geometric>=2.6.1",
-    "torch>=2.7.1",
+    "torch>=2.7.1,<2.16",  # torch 2.16 removed torch.jit.script used by torch-geometric 2.8.1
     "safetensors>=0.8.0",
     "pydantic>=2.0.0",
     "pandas>=2.0.0",

@@ -17,6 +17,30 @@ from chemlogic.knowledge_base.functional_groups.SulfurGroups import SulfurGroups
 from chemlogic.knowledge_base.subgraph_patterns.CyclePattern import CyclePattern
 
 
+def _move_relaxed_rules_to_functional(template, layer_name, param_size):
+    """Fold relaxed group aggregations into the combined functional groups."""
+    combined = f"{layer_name}_functional_group"
+    relaxed_idxs = [
+        i
+        for i, rule in enumerate(template)
+        if "relaxed_functional_group" in str(rule.head) and ":-" in str(rule)
+    ]
+    if not relaxed_idxs:
+        return
+
+    new_rules = []
+    for i, rule in enumerate(template):
+        if i in relaxed_idxs:
+            body = rule.body[0] if len(rule.body) == 1 else tuple(rule.body)
+            new_rules.append(R.get(combined)(V.X)[param_size] <= body)
+
+    for i in sorted(relaxed_idxs, reverse=True):
+        del template[i]
+
+    for rule in new_rules:
+        template.add_rule(rule)
+
+
 def get_chem_rules(
     layer_name: str,
     node_embed: str,
@@ -136,7 +160,7 @@ def get_chem_rules(
             [
                 (
                     R.get(output_layer_name)[param_size,]
-                    <= R.get(f"{layer_name}_chem_rules")
+                    <= R.get(f"{layer_name}_chem_rules")(V.X)
                 )
                 | [output_layer_transformation]
             ]
@@ -147,7 +171,7 @@ def get_chem_rules(
             [
                 (
                     R.get(output_layer_name)[1, param_size]
-                    <= R.get(f"{layer_name}_chem_rules")
+                    <= R.get(f"{layer_name}_chem_rules")(V.X)
                 )
                 | [output_layer_transformation]
             ]
@@ -206,12 +230,6 @@ def get_chem_rules(
                     )
                 ]
             )
-        template.add_rules(
-            [
-                R.get(f"{layer_name}_chem_rules")(V.X)[param_size]
-                <= R.get(f"{layer_name}_connected_groups")(V.X, V.Y)
-            ]
-        )
 
     if hydrocarbons:
         template = (
@@ -293,23 +311,23 @@ def get_chem_rules(
             ]
         )
     if phosphorus_groups:
-        template = (
-            PhosphorusGroups(
-                layer_name=layer_name,
-                param_size=param_size,
-                carbon=carbon,
-                oxygen=oxygen,
-                nitrogen=nitrogen,
-                phosphor=phosphor,
+        phosphorus_template = PhosphorusGroups(
+            layer_name=layer_name,
+            param_size=param_size,
+            carbon=carbon,
+            oxygen=oxygen,
+            nitrogen=nitrogen,
+            phosphor=phosphor,
+        )
+        if phosphorus_template:
+            template = phosphorus_template + template
+            template.add_rules(
+                [
+                    R.get(f"{layer_name}_functional_group")(V.X)[param_size]
+                    <= R.get(f"{layer_name}_phosphorus_groups")(V.X)
+                ]
             )
-            + template
-        )
-        template.add_rules(
-            [
-                R.get(f"{layer_name}_functional_group")(V.X)[param_size]
-                <= R.get(f"{layer_name}_phosphorus_groups")(V.X)
-            ]
-        )
+
     if rings:
         template = (
             RingGroups(
@@ -339,23 +357,17 @@ def get_chem_rules(
             )
             + template
         )
-        template.add_rules(
-            [
-                R.get(f"{layer_name}_chem_rules")(V.X)[param_size]
-                <= R.get(f"{layer_name}_relaxed_functional_group")(V.X)
-            ]
-        )
+        _move_relaxed_rules_to_functional(template, layer_name, param_size)
 
     template.add_rules(
         [
-            R.get(f"{layer_name}_chem_rules")(V.X)[param_size]
-            <= R.get(f"{layer_name}_functional_group")(V.X)
-        ]
-    )
-    template.add_rules(
-        [
-            R.get(f"{layer_name}_chem_rules")[param_size]
-            <= R.get(f"{layer_name}_chem_rules")(V.X)
+            (
+                R.get(f"{layer_name}_chem_rules")(V.X)[param_size]
+                <= (
+                    R.get(f"{layer_name}_functional_group")(V.X)[param_size],
+                    R.get(f"{layer_name}_relaxed_functional_group")(V.X)[param_size],
+                )
+            )
         ]
     )
 

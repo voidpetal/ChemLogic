@@ -10,10 +10,14 @@ class PhosphorusGroups(KnowledgeBase):
         "carbon",
         "oxygen",
         "nitrogen",
-        "phosphor",
     ]
 
     def create_template(self):
+        if not self.phosphor:
+            # Phosphorus rules need a dataset-specific phosphorus atom
+            # predicate; without it there is nothing to match.
+            return
+
         # Defining single and double phosphorus-oxygen bonds for resonance forms.
         for bond_predicate in ("single_bonded", "double_bonded"):
             self.add_rules(

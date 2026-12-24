@@ -192,10 +192,23 @@ class TestChemRules(unittest.TestCase):
         template = get_chem_rules(**args)
         self.assertIsInstance(template, Model)
 
-    def test_phosphorus_groups_require_atom_mapping(self):
+    def test_phosphorus_groups_skip_without_atom_mapping(self):
         args = {**self.common_args, "phosphorus_groups": True}
-        with self.assertRaisesRegex(ValueError, "phosphor"):
-            get_chem_rules(**args)
+        template = get_chem_rules(**args)
+        rules = str(template)
+        self.assertIn("test_layer_chem_rules", rules)
+        self.assertNotIn("phosphorus_groups", rules)
+        self.assertNotIn("_phosphor", rules)
+
+    def test_relaxations_use_configured_layer_name(self):
+        args = {**self.common_args, "relaxations": True, "key_atoms": ["O"]}
+        template = get_chem_rules(**args)
+        rules = str(template)
+        self.assertNotIn("chem_functional_group", rules)
+        self.assertIn(
+            "test_layer_functional_group(X) :- {2, 2} test_layer_relaxed_carbonyl_group",
+            rules,
+        )
 
     def test_with_all_groups_enabled(self):
         args = {
